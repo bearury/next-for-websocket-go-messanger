@@ -2,6 +2,9 @@
 
 import type { Chat } from '../lib/types'
 import { useChatsQuery } from '../lib/use-chats'
+import {HEARTBEAT_INTERVAL_MS} from "@/app/lib/config";
+import {useEffect, useState} from "react";
+import {OnlineIndicator} from "@/app/components/onliine-indicator";
 
 type ChatListProps = {
     activeChatId: string | null
@@ -17,7 +20,8 @@ const chatTypeLabel: Record<Chat['type'], string> = {
 export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
     const { data: chats, error, isError, isPending, refetch } = useChatsQuery()
 
-    if (isPending) {
+
+	if (isPending) {
         return <div className='px-2 py-4 text-sm text-zinc-400'>Загрузка чатов...</div>
     }
 
@@ -43,6 +47,15 @@ export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
             </div>
         )
     }
+
+
+	const getNameChat = (chat: Chat) => {
+		if (chat.type === 'chat') {
+			return chat.users[0].username
+		}
+		return chat.name
+	}
+
 
     return (
         <ul className='flex flex-col gap-1'>
@@ -70,10 +83,18 @@ export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
                             >
                                 {chat.name[0] ?? '?'}
                             </span>
-                            <span className='min-w-0 flex-1 truncate'>{chat.name}</span>
-                            <span className='shrink-0 text-[10px] uppercase opacity-60'>
-                                {chatTypeLabel[chat.type]}
-                            </span>
+							<div className='w-full flex items-center justify-between'>
+								<div className='flex gap-1.5'>
+									<span className='min-w-0 flex-1 truncate'>{getNameChat(chat)}</span>
+									{
+										chat.type === 'chat' && <OnlineIndicator lastSeenAt={chat.users[0].last_seen_at} />
+									}
+								</div>
+								<span className='shrink-0 text-[10px] uppercase opacity-60'>
+                                	{chatTypeLabel[chat.type]}
+                            	</span>
+							</div>
+
                         </button>
                     </li>
                 )

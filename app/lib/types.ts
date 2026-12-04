@@ -14,10 +14,21 @@ export type AuthResponse = {
     accessToken?: string
 }
 
-// export type WsMessage<TPayload = unknown> = {
-//     type: string
-//     payload: TPayload
-// }
+export const WSTypeKey = {
+	MESSAGE: 'message',
+	NOTIFY: 'notify',
+	PING: 'ping'
+} as const;
+
+export type WSType = (typeof WSTypeKey)[keyof typeof WSTypeKey]
+
+export const WSNotifyTypeKey = {
+	NOTIFY_DELIVERY: 'notify_delivery',
+	NOTIFY_READ: 'notify_read',
+	NOTIFY_OFFLINE: 'notify_offline',
+}
+
+export type WSNotifyType = (typeof WSNotifyTypeKey)[keyof typeof WSNotifyTypeKey]
 
 export interface PayloadWsMessage {
 	content: string,
@@ -28,10 +39,23 @@ export interface PayloadWsMessage {
 	}
 }
 
-export type WsMessage = {
-	type: string
-	payload: PayloadWsMessage
+export interface PayloadWsHeartbeat {
+	timestamp: number,
 }
+
+export interface PayloadWsNotify{
+	notify: WSNotifyType,
+	from: string,
+	to: {
+		id: string
+		type: string
+	}
+}
+
+export type WsMessage =
+	| { type: typeof WSTypeKey.MESSAGE; payload: PayloadWsMessage }
+	| { type: typeof WSTypeKey.NOTIFY; payload: PayloadWsNotify }
+	| { type: typeof WSTypeKey.PING; payload: PayloadWsHeartbeat };
 
 export type OutgoingChatPayload = {
     content: string
@@ -70,8 +94,10 @@ export type ChatMessage = {
 export type Chat = {
     id: string
     name: string
+		to: string
     type: 'chat' | 'chain' | 'group'
-    isOnline?: boolean
+    creatorId: string,
+		users: { is:string, username: string, last_seen_at: string }[]
 }
 
 export type WsConnectionStatus = 'idle' | 'connecting' | 'open' | 'closing' | 'closed' | 'error'

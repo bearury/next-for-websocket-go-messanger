@@ -1,21 +1,35 @@
 'use client'
 
-import { useState } from 'react'
+import {useEffect, useState} from 'react'
 import { ConnectionStatus } from '@/app/components/connection-status'
 import { MessageInput } from '@/app/components/message-input'
 import { MessageList } from '@/app/components/message-list'
 import { ProtectedRoute } from '@/app/components/protected-route'
 import { useAuth } from '@/app/lib/use-auth'
 import { useMessages } from '@/app/lib/use-messages'
-import type { Chat } from '@/app/lib/types'
+import {Chat, WSNotifyTypeKey} from '@/app/lib/types'
 import Sidebar from '../components/sidebar'
+import {useMeQuery} from "@/app/lib/use-me";
+import {useNotifications} from "@/app/lib/use-notifications";
 
 function MessengerContent() {
     const { logout } = useAuth()
+		const meQuery = useMeQuery()
     const [activeChat, setActiveChat] = useState<Chat | null>(null)
     const { messages, status, sendMessage, reconnect } = useMessages(activeChat?.id ?? null)
+    const { sendNotify } = useNotifications()
 
     const isConnected = status === 'open'
+
+	useEffect(() => {
+		const user = meQuery.data
+
+		if (isConnected && user) {
+			sendNotify(user, WSNotifyTypeKey.NOTIFY_DELIVERY, WSNotifyTypeKey.NOTIFY_OFFLINE)
+		}
+
+	}, [isConnected, meQuery.data, sendNotify]);
+
 
     return (
         <div className='flex h-screen flex-col bg-background'>

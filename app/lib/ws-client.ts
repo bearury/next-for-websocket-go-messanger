@@ -1,5 +1,12 @@
-import { WS_BASE_URL } from './config'
-import type {PayloadWsMessage, WsConnectionStatus, WsMessage} from './types'
+import {HEARTBEAT_INTERVAL_MS, WS_BASE_URL} from './config'
+import {
+	PayloadWsHeartbeat,
+	PayloadWsMessage,
+	PayloadWsNotify,
+	WsConnectionStatus,
+	WsMessage,
+	WSType, WSTypeKey
+} from './types'
 
 type MessageHandler = (message: WsMessage) => void
 type StatusHandler = (status: WsConnectionStatus, error?: Event) => void
@@ -7,27 +14,25 @@ type StatusHandler = (status: WsConnectionStatus, error?: Event) => void
 export class WsClient {
     private socket: WebSocket | null = null
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null
-    // private heartbeatTimer: ReturnType<typeof setInterval> | null = null
+    private heartbeatTimer: ReturnType<typeof setInterval> | null = null
     private readonly messageHandlers = new Set<MessageHandler>()
     private readonly statusHandlers = new Set<StatusHandler>()
     private readonly token: string
     private reconnectAttempts = 0
     private isDisposed = false
 
-    // private readonly heartbeatIntervalMs: number
+		private readonly heartbeatIntervalMs: number = HEARTBEAT_INTERVAL_MS
     private readonly reconnectBaseDelayMs: number
     private readonly maxReconnectDelayMs: number
 
     constructor(
         token: string,
         options?: {
-            heartbeatIntervalMs?: number
             reconnectBaseDelayMs?: number
             maxReconnectDelayMs?: number
         },
     ) {
         this.token = token
-        // this.heartbeatIntervalMs = options?.heartbeatIntervalMs ?? 30000
         this.reconnectBaseDelayMs = options?.reconnectBaseDelayMs ?? 1000
         this.maxReconnectDelayMs = options?.maxReconnectDelayMs ?? 10000
     }
@@ -55,7 +60,7 @@ export class WsClient {
         this.socket.onopen = () => {
             this.reconnectAttempts = 0
             this.setStatus('open')
-            // this.startHeartbeat()
+            this.startHeartbeat()
         }
 
         this.socket.onmessage = (event) => {
@@ -68,7 +73,7 @@ export class WsClient {
 
         this.socket.onclose = () => {
             this.socket = null
-            // this.stopHeartbeat()
+            this.stopHeartbeat()
             this.setStatus('closed')
             this.scheduleReconnect()
         }
@@ -96,14 +101,12 @@ export class WsClient {
         this.statusHandlers.clear()
     }
 
-    send(type: string, payload: PayloadWsMessage): boolean {
+    send(type: WSType, payload: PayloadWsMessage): boolean {
         if (this.socket?.readyState !== WebSocket.OPEN) {
             return false
         }
 
-        const message: WsMessage = { type, payload }
-
-        console.log('🚀:', message)
+        const message = { type, payload }
 
         try {
             this.socket.send(JSON.stringify(message))
@@ -112,6 +115,39 @@ export class WsClient {
             return false
         }
     }
+
+	heartbeat(type: WSType, payload: PayloadWsHeartbeat): boolean {
+		if (this.socket?.readyState !== WebSocket.OPEN) {
+			return false
+		}
+
+		const message = { type, payload }
+
+		try {
+			this.socket.send(JSON.stringify(message))
+			return true
+		} catch {
+			return false
+		}
+	}
+
+	sendNotify(type: WSType, payload: PayloadWsNotify): boolean {
+		if (this.socket?.readyState !== WebSocket.OPEN) {
+			return false
+		}
+
+		const message = { type, payload }
+
+		try {
+			this.socket.send(JSON.stringify(message))
+			console.log('[146] 🍓: ', message)
+
+
+			return true
+		} catch {
+			return false
+		}
+	}
 
     onMessage(handler: MessageHandler): () => void {
         this.messageHandlers.add(handler)
@@ -149,6 +185,9 @@ export class WsClient {
             return
         }
 
+		console.log('[188] ❄️: ', message)
+
+
         for (const handler of this.messageHandlers) {
             try {
                 handler(message)
@@ -156,6 +195,7 @@ export class WsClient {
                 // ignore handler errors
             }
         }
+
     }
 
     private scheduleReconnect(): void {
@@ -179,17 +219,17 @@ export class WsClient {
         }
     }
 
-    // private startHeartbeat(): void {
-    //     this.stopHeartbeat()
-    //     this.heartbeatTimer = setInterval(() => {
-    //         this.send('ping', { timestamp: Date.now() })
-    //     }, this.heartbeatIntervalMs)
-    // }
+    private startHeartbeat(): void {
+        this.stopHeartbeat()
+        this.heartbeatTimer = setInterval(() => {
+            this.heartbeat(WSTypeKey.PING, { timestamp: Date.now() })
+        }, this.heartbeatIntervalMs)
+    }
 
-    // private stopHeartbeat(): void {
-    //     if (this.heartbeatTimer) {
-    //         clearInterval(this.heartbeatTimer)
-    //         this.heartbeatTimer = null
-    //     }
-    // }
+    private stopHeartbeat(): void {
+        if (this.heartbeatTimer) {
+            clearInterval(this.heartbeatTimer)
+            this.heartbeatTimer = null
+        }
+    }
 }

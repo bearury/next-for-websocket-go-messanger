@@ -21,6 +21,7 @@ export function useChatsQuery() {
             return fetchChats(token)
         },
         enabled: token !== null,
+		staleTime: Infinity,
     })
 }
 
