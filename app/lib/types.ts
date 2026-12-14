@@ -63,10 +63,18 @@ export type OutgoingChatPayload = {
     chat_id?: string
 }
 
+export interface UserAvatar {
+	id: string
+	key: string
+	url: string
+}
+
 export type User = {
     id: string
     username: string
-    name?: string
+	last_seen_at: string
+    name: string | null
+	avatar: UserAvatar | null
 }
 
 export type CreateChatRequest = {

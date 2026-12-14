@@ -11,6 +11,7 @@ import {Chat, WSNotifyTypeKey} from '@/app/lib/types'
 import Sidebar from '../components/sidebar'
 import {useMeQuery} from "@/app/lib/use-me";
 import {useNotifications} from "@/app/lib/use-notifications";
+import Image from "next/image";
 
 function MessengerContent() {
     const { logout } = useAuth()
@@ -34,18 +35,30 @@ function MessengerContent() {
     return (
         <div className='flex h-screen flex-col bg-background'>
             <header className='flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800'>
-                <h1 className='text-lg font-semibold'>
-                    Мессенджер{activeChat ? ` — ${activeChat.name}` : ''}
-                </h1>
+				<h1 className='text-lg font-semibold'>
+					Мессенджер{activeChat ? ` — ${activeChat.name}` : ''}
+				</h1>
 
                 <ConnectionStatus status={status} onReconnect={reconnect} />
-                <button
-                    type='button'
-                    onClick={logout}
-                    className='text-sm font-medium text-red-600 hover:underline dark:text-red-400'
-                >
-                    Выйти
-                </button>
+
+				<div className="flex gap-4 items-center justify-between">
+					<div className="flex items-center gap-4 justify-between">
+						<span className="text-xs">{meQuery.data?.name}</span>
+						{meQuery.data?.avatar?.url &&
+						  <div className="w-6 h-6 rounded-full overflow-hidden">
+							<Image src={meQuery.data.avatar.url} alt={meQuery.data.avatar.key} width="100" height="100" />
+						  </div>
+						}
+					</div>
+
+					<button
+						type='button'
+						onClick={logout}
+						className='text-sm font-medium text-red-600 hover:underline dark:text-red-400'
+					>
+						Выйти
+					</button>
+				</div>
             </header>
 
             <div className='flex flex-1 overflow-hidden'>
