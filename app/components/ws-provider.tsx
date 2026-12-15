@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { WsClient } from '../lib/ws-client'
 import { useToken } from '../lib/use-token'
 import { useMeQuery } from '@/app/lib/use-me'
-import { WsConnectionStatus, WSNotifyTypeKey, WSTypeKey } from '../lib/types'
+import { WsConnectionStatus} from '../lib/types'
 
 interface WsContextValue {
 	client: WsClient | null
@@ -32,6 +32,7 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
 		if (!token) return
 
 		const ws = new WsClient(token)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
 		setClient(ws)
 
 		const unsubscribeStatus = ws.onStatusChange((newStatus, err) => {
@@ -42,13 +43,6 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
 		ws.connect()
 
 		return () => {
-			if (userRef.current) {
-				ws.sendNotify(WSTypeKey.NOTIFY, {
-					notify: WSNotifyTypeKey.NOTIFY_OFFLINE,
-					from: userRef.current.id,
-					to: { id: '', type: 'offline' },
-				})
-			}
 			unsubscribeStatus()
 			ws.dispose()
 			setClient(null)

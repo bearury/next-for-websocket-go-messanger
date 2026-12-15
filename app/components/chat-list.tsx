@@ -3,8 +3,11 @@
 import type { Chat } from '../lib/types'
 import { useChatsQuery } from '../lib/use-chats'
 import {HEARTBEAT_INTERVAL_MS} from "@/app/lib/config";
-import {useEffect, useState} from "react";
+import {useEffect} from "react";
 import {OnlineIndicator} from "@/app/components/onliine-indicator";
+import {useNotifications} from "@/app/lib/use-notifications";
+import {useQueryClient} from "@tanstack/react-query";
+import {queryKeys} from "@/app/lib/query-keys";
 
 type ChatListProps = {
     activeChatId: string | null
@@ -18,10 +21,73 @@ const chatTypeLabel: Record<Chat['type'], string> = {
 }
 
 export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
-    const { data: chats, error, isError, isPending, refetch } = useChatsQuery()
+  const queryClient = useQueryClient()
+  const { data: chats, error, isError, isPending, refetch } = useChatsQuery()
+
+  const { onLineNotification, offlineNotification } = useNotifications()
 
 
-	if (isPending) {
+
+  useEffect(() => {
+    if (!onLineNotification) return
+
+    queryClient.setQueryData<Chat[]>(queryKeys.chats, (oldChats) => {
+      if (!oldChats) return oldChats
+
+      return oldChats.map((chat) => {
+        if (!chat.users.some((u) => u.id === onLineNotification.from)) {
+          return chat
+        }
+
+        return {
+          ...chat,
+          users: chat.users.map((u) =>
+            u.id === onLineNotification.from
+              ? {
+                ...u,
+                last_seen_at: new Date(onLineNotification.timestamp).toISOString(),
+              }
+              : u
+          ),
+        }
+      })
+    })
+  }, [onLineNotification, queryClient])
+
+  useEffect(() => {
+    if (!offlineNotification) return
+
+    queryClient.setQueryData<Chat[]>(queryKeys.chats, (oldChats) => {
+      if (!oldChats) return oldChats
+
+      return oldChats.map((chat) => {
+        if (!chat.users.some((u) => u.id === offlineNotification.from)) {
+          return chat
+        }
+
+        return {
+          ...chat,
+          users: chat.users.map((u) =>
+            u.id === offlineNotification.from
+              ? {
+                ...u,
+                // Вычитаем таймаут (или берем offlineNotification.timestamp - HEARTBEAT_INTERVAL_MS)
+                last_seen_at: new Date(Date.now() - (HEARTBEAT_INTERVAL_MS + 1000)).toISOString(),
+              }
+              : u
+          ),
+        }
+      })
+    })
+  }, [offlineNotification, queryClient])
+
+
+
+
+
+
+
+  if (isPending) {
         return <div className='px-2 py-4 text-sm text-zinc-400'>Загрузка чатов...</div>
     }
 
@@ -58,31 +124,30 @@ export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
 
 
     return (
-        <ul className='flex flex-col gap-1'>
-            {chats.map((chat) => {
-                const isActive = chat.id === activeChatId
-
-                return (
-                    <li key={chat.id}>
-                        <button
-                            type='button'
-                            onClick={() => onSelect(chat)}
-                            aria-current={isActive ? 'true' : undefined}
-                            className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors ${
-                                isActive
-                                    ? 'bg-foreground text-background'
-                                    : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                            }`}
-                        >
-                            <span
-                                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-medium uppercase ${
-                                    isActive
-                                        ? 'bg-background/20 text-background'
-                                        : 'bg-zinc-200 dark:bg-zinc-700'
-                                }`}
-                            >
-                                {chat.name[0] ?? '?'}
-                            </span>
+      <ul className='flex flex-col gap-1'>
+        {chats.map((chat) => {
+          const isActive = chat.id === activeChatId
+          return (
+            <li key={chat.id}>
+              <button
+                type='button'
+                onClick={() => onSelect(chat)}
+                aria-current={isActive ? 'true' : undefined}
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors ${
+                  isActive
+                    ? 'bg-foreground text-background'
+                    : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-medium uppercase ${
+                    isActive
+                      ? 'bg-background/20 text-background'
+                      : 'bg-zinc-200 dark:bg-zinc-700'
+                  }`}
+                >
+                  {chat.name[0] ?? '?'}
+                </span>
 							<div className='w-full flex items-center justify-between'>
 								<div className='flex gap-1.5'>
 									<span className='min-w-0 flex-1 truncate'>{getNameChat(chat)}</span>
@@ -91,14 +156,14 @@ export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
 									}
 								</div>
 								<span className='shrink-0 text-[10px] uppercase opacity-60'>
-                                	{chatTypeLabel[chat.type]}
-                            	</span>
+                  {chatTypeLabel[chat.type]}
+                </span>
 							</div>
 
-                        </button>
-                    </li>
-                )
-            })}
-        </ul>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
     )
 }

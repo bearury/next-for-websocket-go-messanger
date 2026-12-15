@@ -15,13 +15,13 @@ export function useChatsQuery() {
     const token = useToken()
 
     return useQuery({
-        queryKey: queryKeys.chats,
-        queryFn: () => {
-            if (!token) throw new Error('Требуется авторизация')
-            return fetchChats(token)
-        },
-        enabled: token !== null,
-		staleTime: Infinity,
+      queryKey: queryKeys.chats,
+      queryFn: () => {
+        if (!token) throw new Error('Требуется авторизация')
+        return fetchChats(token)
+      },
+      enabled: token !== null,
+      staleTime: Infinity,
     })
 }
 

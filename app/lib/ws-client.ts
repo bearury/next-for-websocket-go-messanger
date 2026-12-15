@@ -140,9 +140,6 @@ export class WsClient {
 
 		try {
 			this.socket.send(JSON.stringify(message))
-			console.log('[146] 🍓: ', message)
-
-
 			return true
 		} catch {
 			return false
@@ -174,27 +171,25 @@ export class WsClient {
     }
 
     private handleMessage(rawData: unknown): void {
-        let message: WsMessage
+      let message: WsMessage
 
-        try {
-            if (typeof rawData !== 'string') {
-                throw new Error('Некорректный формат сообщения')
-            }
-            message = JSON.parse(rawData) as WsMessage
-        } catch {
+      try {
+        if (typeof rawData !== 'string') {
+          throw new Error('Некорректный формат сообщения')
+        }
+        message = JSON.parse(rawData) as WsMessage
+      } catch {
             return
-        }
-
-		console.log('[188] ❄️: ', message)
+      }
 
 
-        for (const handler of this.messageHandlers) {
-            try {
-                handler(message)
-            } catch {
+      for (const handler of this.messageHandlers) {
+        try {
+          handler(message)
+        } catch {
                 // ignore handler errors
-            }
         }
+      }
 
     }
 

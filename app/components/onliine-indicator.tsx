@@ -1,12 +1,21 @@
-import {useState} from "react";
+import {useEffect, useState} from "react";
 import {HEARTBEAT_INTERVAL_MS} from "@/app/lib/config";
 
 export function OnlineIndicator({ lastSeenAt }: { lastSeenAt?: string }) {
-	const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
-	const isOnline = lastSeenAt
-		? new Date(lastSeenAt).getTime() + HEARTBEAT_INTERVAL_MS > now
-		: false;
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  const isOnline = lastSeenAt
+    ? new Date(lastSeenAt).getTime() + HEARTBEAT_INTERVAL_MS > now
+    : false;
+
 
 	return (
 		<span

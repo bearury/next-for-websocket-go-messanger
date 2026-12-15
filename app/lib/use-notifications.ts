@@ -1,33 +1,52 @@
-import { useCallback, useEffect } from 'react'
-import { User, WsMessage, WSNotifyType, WSTypeKey } from './types'
+import {useCallback, useEffect, useRef, useState} from 'react'
+import {PayloadWsNotify, User, WsMessage, WSNotifyType, WSNotifyTypeKey, WSTypeKey} from './types'
 import {useWs} from "@/app/components/ws-provider";
 
 export function useNotifications(onNotify?: (payload: unknown) => void) {
-	const { client } = useWs()
+  const { client } = useWs()
+  const [offlineNotification, setOfflineNotification] = useState<PayloadWsNotify | null>()
+  const [onLineNotification, setOnlineNotification] = useState<PayloadWsNotify | null>()
 
-	useEffect(() => {
-		if (!client) return
+  // Храним актуальную ссылку на колбэк без пересоздания подписки
+  const onNotifyRef = useRef(onNotify)
+  useEffect(() => {
+    onNotifyRef.current = onNotify
+  }, [onNotify])
 
-		return client.onMessage((message: WsMessage) => {
-			if (message.type === WSTypeKey.NOTIFY) {
-				console.log('Новое оповещение:', message.payload)
-				onNotify?.(message.payload)
-			}
-		})
-	}, [client, onNotify])
+  useEffect(() => {
+    if (!client) return
 
-	const sendNotify = useCallback(
-		(user: User, chatId: string, notify: WSNotifyType) => {
-			if (!client || !chatId) return false
+    return client.onMessage((message: WsMessage) => {
+      if (message.type === WSTypeKey.NOTIFY) {
+        console.log('Новое оповещение:', message.payload)
+        onNotifyRef.current?.(message.payload)
 
-			return client.sendNotify(WSTypeKey.NOTIFY, {
-				notify,
-				from: user.username,
-				to: { id: chatId, type: 'chat' },
-			})
-		},
-		[client],
-	)
+        if (message.payload.type === WSNotifyTypeKey.NOTIFY_ONLINE) {
+          setOnlineNotification(message.payload)
+          setOfflineNotification(null)
+        }
 
-	return { sendNotify }
+        if (message.payload.type === WSNotifyTypeKey.NOTIFY_OFFLINE) {
+          setOnlineNotification(null)
+          setOfflineNotification(message.payload)
+        }
+      }
+    })
+  }, [client]) // Переподписка только при смене client
+
+  const sendNotify = useCallback(
+    (user: User, chatId: string, type: WSNotifyType) => {
+      if (!client || !chatId) return false
+
+      return client.sendNotify(WSTypeKey.NOTIFY, {
+        type,
+        from: user.id,
+        timestamp: Date.parse(new Date().toISOString()),
+        to: { id: chatId, type: 'chat' },
+      })
+    },
+    [client],
+  )
+
+  return { sendNotify, onLineNotification, offlineNotification }
 }

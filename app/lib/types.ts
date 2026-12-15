@@ -26,6 +26,7 @@ export const WSNotifyTypeKey = {
 	NOTIFY_DELIVERY: 'notify_delivery',
 	NOTIFY_READ: 'notify_read',
 	NOTIFY_OFFLINE: 'notify_offline',
+	NOTIFY_ONLINE: 'notify_online',
 }
 
 export type WSNotifyType = (typeof WSNotifyTypeKey)[keyof typeof WSNotifyTypeKey]
@@ -44,12 +45,13 @@ export interface PayloadWsHeartbeat {
 }
 
 export interface PayloadWsNotify{
-	notify: WSNotifyType,
 	from: string,
+  type: WSNotifyType,
+  timestamp: number,
 	to: {
 		id: string
 		type: string
-	}
+	} | null
 }
 
 export type WsMessage =
@@ -105,7 +107,7 @@ export type Chat = {
 		to: string
     type: 'chat' | 'chain' | 'group'
     creatorId: string,
-		users: { is:string, username: string, last_seen_at: string }[]
+		users: { id:string, username: string, last_seen_at: string }[]
 }
 
 export type WsConnectionStatus = 'idle' | 'connecting' | 'open' | 'closing' | 'closed' | 'error'
