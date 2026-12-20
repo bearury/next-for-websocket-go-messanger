@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "./config";
-import type { Chat, CreateChatRequest, User } from "./types";
+import {Chat, CreateChatRequest, User} from "./types";
 
 export class ApiError extends Error {
     constructor(

@@ -8,6 +8,7 @@ import {OnlineIndicator} from "@/app/components/onliine-indicator";
 import {useNotifications} from "@/app/lib/use-notifications";
 import {useQueryClient} from "@tanstack/react-query";
 import {queryKeys} from "@/app/lib/query-keys";
+import Image from "next/image";
 
 type ChatListProps = {
     activeChatId: string | null
@@ -83,10 +84,6 @@ export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
 
 
 
-
-
-
-
   if (isPending) {
         return <div className='px-2 py-4 text-sm text-zinc-400'>Загрузка чатов...</div>
     }
@@ -139,15 +136,21 @@ export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
                     : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-medium uppercase ${
-                    isActive
-                      ? 'bg-background/20 text-background'
-                      : 'bg-zinc-200 dark:bg-zinc-700'
-                  }`}
-                >
-                  {chat.name[0] ?? '?'}
-                </span>
+                {chat.type === 'chat' ?
+                  chat.users[0].avatar ?
+                    <div className="min-w-8 min-h-8 w-8 h-8 rounded-full overflow-hidden flex justify-center items-center relative">
+                      <Image src={chat.users[0].avatar.url} className="object-cover" fill alt={chat.users[0].avatar.key} />
+                    </div> :
+                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-medium uppercase ${
+                      isActive
+                        ? 'bg-background/20 text-background'
+                        : 'bg-zinc-200 dark:bg-zinc-700'
+                    }`}
+                  >
+                    {chat.name[0] ?? '?'}
+                  </span>
+                  : <span>Пока не релизовано</span>
+                }
 							<div className='w-full flex items-center justify-between'>
 								<div className='flex gap-1.5'>
 									<span className='min-w-0 flex-1 truncate'>{getNameChat(chat)}</span>

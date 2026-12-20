@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import type { Chat } from '../lib/types'
+import type {Chat} from '../lib/types'
 import ChatList from './chat-list'
 import NewChatDialog from './new-chat-dialog'
 
@@ -39,8 +39,8 @@ const Sidebar = ({ activeChatId, onSelectChat }: SidebarProps) => {
 
             {isDialogOpen && (
                 <NewChatDialog
-                    onClose={() => setIsDialogOpen(false)}
-                    onChatCreated={handleChatCreated}
+                    onCloseAction={() => setIsDialogOpen(false)}
+                    onChatCreatedAction={handleChatCreated}
                 />
             )}
         </div>

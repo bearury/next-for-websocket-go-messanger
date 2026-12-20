@@ -72,42 +72,55 @@ export interface UserAvatar {
 }
 
 export type User = {
-    id: string
-    username: string
+  id: string
+  username: string
 	last_seen_at: string
-    name: string | null
+  name: string | null
 	avatar: UserAvatar | null
 }
 
 export type CreateChatRequest = {
-    name: string
-    type: 'chat'
-    userIds: string[]
+  name: string
+  type: 'chat'
+  userIds: string[]
+}
+
+export type CreateChatBodyRequest = {
+  name: string
+  type: 'chat'
+  users: User[]
 }
 
 export type IncomingChatPayload = {
-    id?: string
-    from?: string
-    content?: string
-    timestamp?: string
+  id?: string
+  from?: string
+  content?: string
+  timestamp?: string
 }
 
 export type ChatMessage = {
-		id: string
-		userId: string
-		userName: string
-		chatId: string
-		content: string
-		createdAt: string
+  id: string
+  userId: string
+  userName: string
+  chatId: string
+  content: string
+  createdAt: string
 }
 
 export type Chat = {
-    id: string
-    name: string
-		to: string
-    type: 'chat' | 'chain' | 'group'
-    creatorId: string,
-		users: { id:string, username: string, last_seen_at: string }[]
+  id: string
+  name: string
+  type: 'chat' | 'chain' | 'group'
+  unreadCount: number
+  creatorId: string,
+	users: User[]
+}
+
+export type ChatCreateResponse = {
+  id: string
+  name: string
+  type: 'chat' | 'chain' | 'group'
+  creatorId: string,
 }
 
 export type WsConnectionStatus = 'idle' | 'connecting' | 'open' | 'closing' | 'closed' | 'error'

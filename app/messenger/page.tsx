@@ -21,8 +21,6 @@ function MessengerContent() {
 
   const isConnected = status === 'open'
 
-
-
   return (
       <div className='flex h-screen flex-col bg-background'>
         <header className='flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800'>

@@ -1,17 +1,18 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import type { Chat, User } from '../lib/types'
+import type {Chat, User} from '../lib/types'
 import { useCreateChatMutation } from '../lib/use-chats'
 import { useMeQuery } from '../lib/use-me'
 import { useUsersQuery } from '../lib/use-users'
+import Image from "next/image";
 
 type NewChatDialogProps = {
-    onClose: () => void
-    onChatCreated: (chat: Chat) => void
+    onCloseAction: () => void
+    onChatCreatedAction: (chat: Chat) => void
 }
 
-export default function NewChatDialog({ onClose, onChatCreated }: NewChatDialogProps) {
+export default function NewChatDialog({ onCloseAction, onChatCreatedAction }: NewChatDialogProps) {
     const [search, setSearch] = useState('')
     const searchInputRef = useRef<HTMLInputElement>(null)
     const meQuery = useMeQuery()
@@ -33,19 +34,21 @@ export default function NewChatDialog({ onClose, onChatCreated }: NewChatDialogP
         if (!me || createChatMutation.isPending) return
 
         createChatMutation.mutate(
+          {
+            name: `${me.username}-${user.username}`,
+            type: 'chat',
+            userIds: [user.id],
+          },
             {
-                name: `${me.username}-${user.username}`,
-                type: 'chat',
-                userIds: [user.id],
+              onSuccess: onChatCreatedAction
             },
-            { onSuccess: onChatCreated },
         )
     }
 
     return (
         <div
             className='fixed inset-0 z-50 flex items-center justify-center bg-black/40'
-            onClick={onClose}
+            onClick={onCloseAction}
         >
             <div
                 className='w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-4 shadow-lg dark:border-zinc-700 dark:bg-zinc-900'
@@ -55,7 +58,7 @@ export default function NewChatDialog({ onClose, onChatCreated }: NewChatDialogP
                     <h2 className='text-base font-semibold'>Новый чат</h2>
                     <button
                         type='button'
-                        onClick={onClose}
+                        onClick={onCloseAction}
                         className='text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'
                         aria-label='Закрыть'
                     >
@@ -97,9 +100,14 @@ export default function NewChatDialog({ onClose, onChatCreated }: NewChatDialogP
                             onClick={() => handleSelectUser(user)}
                             className='flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-100 disabled:opacity-50 dark:hover:bg-zinc-800'
                         >
-                            <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-200 font-medium uppercase dark:bg-zinc-700'>
-                                {user.username[0]}
-                            </span>
+                            <div className='flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-200 font-medium uppercase dark:bg-zinc-700'>
+                              {user.avatar ?
+                                <div className="min-w-8 min-h-8 w-8 h-8 rounded-full overflow-hidden flex justify-center items-center relative">
+                                  <Image src={user.avatar.url} className="object-cover" fill alt={user.avatar.key} />
+                                </div> :
+                                <span>{user.username[0]}</span>
+                              }
+                            </div>
                             <span className='truncate'>{user.username}</span>
                             {creatingUserId === user.id && (
                                 <span className='ml-auto text-xs text-zinc-400'>Создание...</span>
