@@ -4,17 +4,20 @@ import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query'
 import {useCallback, useEffect, useRef} from 'react'
 import {queryKeys} from './query-keys'
 import {
-	ChatMessage,
-	IncomingChatPayload,
-	PayloadWsMessage,
-	User,
-	WsMessage,
-	WSTypeKey,
+  ChatMessage,
+  IncomingChatPayload,
+  PayloadWsMessage,
+  User,
+  WsMessage, WSNotifyTypeKey,
+  WSTypeKey,
 } from './types'
 import {useToken} from './use-token'
 import {fetchMessages} from "@/app/lib/messages-client";
 import {useChatsQuery} from "@/app/lib/use-chats";
 import {useWs} from "@/app/components/ws-provider";
+import {useIncrementUnreadCountLocalChat} from "@/app/lib/use-increment-unread-count-chat";
+import {useNotifications} from "@/app/lib/use-notifications";
+import {useMeQuery} from "@/app/lib/use-me";
 
 function appendMessage(
     queryClient: QueryClient,
@@ -42,16 +45,23 @@ export function useMessagesQuery(chatId: string | null) {
 			return fetchMessages(token, chatId)
 		},
 		enabled: chatId !== null,
-		staleTime: Infinity,
-		gcTime: 60 * 60 * 1000,
+    staleTime: 0,
+    refetchOnMount: 'always', // принудительно перезапрашивает даже при возврате на закэшированный ключ
+    gcTime: 60 * 60 * 1000,
 	})
 }
 
 export function useMessages(activeChatId: string | null) {
 	const { client, status, error, reconnect } = useWs()
+	const meQuery= useMeQuery()
 	const queryClient = useQueryClient()
 	const { data: chats, refetch } = useChatsQuery()
 	const activeChatIdRef = useRef(activeChatId)
+  const incrementUnreadCount = useIncrementUnreadCountLocalChat()
+  const { sendNotify } = useNotifications()
+
+  const { data: messages = [] } = useMessagesQuery(activeChatId)
+
 
 	useEffect(() => {
 		activeChatIdRef.current = activeChatId
@@ -63,35 +73,51 @@ export function useMessages(activeChatId: string | null) {
 		return client.onMessage((message: WsMessage) => {
 			if (message.type !== WSTypeKey.MESSAGE) return
 
-			// Исправлен баг: findIndex возвращает -1, если элемент не найден (раньше было !findIndex, что срабатывало только на 0-й элемент)
+      console.log('📨 Новое сообщение: ', message.payload)
+
+
 			const chatExists = chats?.some((c) => c.id === message.payload?.to.id)
 			if (!chatExists) {
 				refetch()
 			}
 
+      const payload = message.payload as IncomingChatPayload
+
 			const chatId = activeChatIdRef.current
-			if (!chatId) return
-
-			const payload = message.payload as IncomingChatPayload
-			appendMessage(queryClient, chatId, {
-				id: payload.id ?? crypto.randomUUID(),
-				userId: payload.from ?? 'unknown',
-				userName: payload.from ?? 'unknown',
-				chatId,
-				content: payload.content ?? '',
-				createdAt: payload.timestamp ?? new Date().toISOString(),
-			})
+			if (chatId && payload.to?.id === chatId) {
+        appendMessage(queryClient, chatId, {
+          id: payload.id ?? crypto.randomUUID(),
+          userId: payload.from ?? 'unknown',
+          userName: payload.from ?? 'unknown',
+          chatId,
+          content: payload.content ?? '',
+          createdAt: payload.timestamp ?? new Date().toISOString(),
+          isDelivered: false,
+          isRead: false,
+          isDeletedServer: false,
+        })
+        // ОТправляем уведомление о прочтении сообщения
+        const currentUser = meQuery.data
+        if (currentUser) {
+          sendNotify(currentUser,chatId, WSNotifyTypeKey.NOTIFY_READ)
+        }
+      } else {
+        if (payload.to) {
+          incrementUnreadCount(payload.to.id)
+        }
+      }
 		})
-	}, [client, queryClient, chats, refetch])
-
-	const { data: messages = [] } = useMessagesQuery(activeChatId)
+	}, [client, queryClient, chats, refetch, incrementUnreadCount, meQuery.data, sendNotify])
 
 	const sendMessage = useCallback(
 		(user: User, content: string) => {
 			const chatId = activeChatIdRef.current
 			if (!client || !chatId) return false
 
+      const uuid = crypto.randomUUID()
+
 			const payload: PayloadWsMessage = {
+        clientId: uuid,
 				content,
 				from: user.username,
 				to: { id: chatId, type: 'chat' },
@@ -100,12 +126,15 @@ export function useMessages(activeChatId: string | null) {
 
 			if (sent) {
 				appendMessage(queryClient, chatId, {
-					id: crypto.randomUUID(),
+					id: uuid,
 					userId: user.id,
 					userName: user.name ?? '',
 					chatId,
 					content,
 					createdAt: new Date().toISOString(),
+          isDelivered: false, // для собеседника поля не важны
+          isRead: false, // для собеседника поля не важны
+          isDeletedServer: false, // для собеседника поля не важны
 				})
 			}
 

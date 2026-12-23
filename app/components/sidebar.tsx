@@ -4,6 +4,7 @@ import React, { useState } from 'react'
 import type {Chat} from '../lib/types'
 import ChatList from './chat-list'
 import NewChatDialog from './new-chat-dialog'
+import {useResetUnreadCountLocalChat} from "@/app/lib/use-reset-unread-count-chat";
 
 type SidebarProps = {
     activeChatId: string | null
@@ -12,10 +13,16 @@ type SidebarProps = {
 
 const Sidebar = ({ activeChatId, onSelectChat }: SidebarProps) => {
     const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const resetUnreadCountLocalChat = useResetUnreadCountLocalChat()
 
     function handleChatCreated(chat: Chat) {
         setIsDialogOpen(false)
         onSelectChat(chat)
+    }
+
+    function handleSelectChat(chat: Chat) {
+      resetUnreadCountLocalChat(chat.id)
+      onSelectChat(chat)
     }
 
     return (
@@ -34,7 +41,7 @@ const Sidebar = ({ activeChatId, onSelectChat }: SidebarProps) => {
             </div>
 
             <div className='flex-1 overflow-y-auto'>
-                <ChatList activeChatId={activeChatId} onSelect={onSelectChat} />
+                <ChatList activeChatId={activeChatId} onSelect={handleSelectChat} />
             </div>
 
             {isDialogOpen && (

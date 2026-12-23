@@ -2,24 +2,29 @@
 
 import { useEffect, useRef, useState } from "react";
 import {useMeQuery} from "@/app/lib/use-me";
-import {User} from "@/app/lib/types";
+import {User, WSNotifyTypeKey} from "@/app/lib/types";
+import {useWs} from "@/app/components/ws-provider";
 
-export function MessageInput({
-															 sendMessageAction,
-  disabled,
-  focusSignal,
-}: {
+export function MessageInput({sendMessageAction,  disabled,  focusSignal, chatId}: {
   sendMessageAction: (user: User, content: string) => void;
   disabled?: boolean;
   focusSignal?: string | null;
+  chatId: string | null;
 }) {
 	const meQuery = useMeQuery()
+  const { sendNotify } = useWs();
   const [content, setContent] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const lastTypingSentRef = useRef<number>(0);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, [focusSignal]);
+
+  // При смене чата сбрасываем таймер, чтобы в новом чате статус ушел сразу
+  useEffect(() => {
+    lastTypingSentRef.current = 0;
+  }, [chatId]);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,6 +43,20 @@ export function MessageInput({
     }
   }
 
+  function handleInput(value:string):void {
+    setContent(value)
+
+    const user = meQuery.data;
+    if (!user || !chatId || !value.trim()) return;
+
+    const now = Date.now();
+    // Отправляем событие не чаще одного раза в 3 секунды
+    if (now - lastTypingSentRef.current > 2000) {
+      sendNotify(user, chatId, WSNotifyTypeKey.NOTIFY_TYPING);
+      lastTypingSentRef.current = now;
+    }
+  }
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -47,7 +66,7 @@ export function MessageInput({
         ref={inputRef}
         type="text"
         value={content}
-        onChange={(e) => setContent(e.target.value)}
+        onChange={(e) => handleInput(e.target.value)}
         onKeyDown={handleKeyDown}
         disabled={disabled}
         placeholder="Введите сообщение..."

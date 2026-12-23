@@ -1,6 +1,6 @@
 'use client'
 
-import {useState} from 'react'
+import {useMemo, useState} from 'react'
 import { ConnectionStatus } from '@/app/components/connection-status'
 import { MessageInput } from '@/app/components/message-input'
 import { MessageList } from '@/app/components/message-list'
@@ -12,20 +12,45 @@ import Sidebar from '../components/sidebar'
 import {useMeQuery} from "@/app/lib/use-me";
 import Image from "next/image";
 import Link from "next/link";
+import {useNotifications} from "@/app/lib/use-notifications";
 
 function MessengerContent() {
   const { logout } = useAuth()
 	const meQuery = useMeQuery()
   const [activeChat, setActiveChat] = useState<Chat | null>(null)
   const { messages, status, sendMessage, reconnect } = useMessages(activeChat?.id ?? null)
+  const { onTypingUserId } = useNotifications()
 
   const isConnected = status === 'open'
+
+  function handleChangeActiveChat(chat: Chat): void {
+    setActiveChat(chat)
+  }
+
+
+  const typingUserName = useMemo(() => {
+    if (!activeChat) return [];
+
+    const typingIds = onTypingUserId.get(activeChat.id);
+    if (!typingIds?.length) return [];
+
+    return activeChat.users
+      .filter((user) => typingIds.includes(user.id))
+      .map((user) => user.username);
+  }, [activeChat, onTypingUserId]);
 
   return (
       <div className='flex h-screen flex-col bg-background'>
         <header className='flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800'>
-          <h1 className='text-lg font-semibold'>
+          <h1 className='text-lg font-semibold flex gap-4'>
             Мессенджер{activeChat ? ` — ${activeChat.name}` : ''}
+
+            <div className="flex items-center gap-4">
+              {!!typingUserName.length && <span className="text-xs text-zinc-500">Печатает...</span>}
+              {typingUserName.map(userName => (
+                <span key={userName} className="text-xs text-zinc-500">{userName}</span>
+              ))}
+            </div>
           </h1>
 
           <ConnectionStatus status={status} onReconnect={reconnect} />
@@ -51,11 +76,12 @@ function MessengerContent() {
         </header>
 
         <div className='flex flex-1 overflow-hidden'>
-          <Sidebar activeChatId={activeChat?.id ?? null} onSelectChat={setActiveChat} />
+          <Sidebar activeChatId={activeChat?.id ?? null} onSelectChat={handleChangeActiveChat} />
 
           <div className='flex min-w-0 flex-1 flex-col'>
-            <MessageList messages={messages} hasActiveChat={activeChat !== null} />
+            <MessageList messages={messages} activeChat={activeChat} />
             <MessageInput
+              chatId={activeChat?.id ?? null}
               sendMessageAction={sendMessage}
               disabled={!isConnected || activeChat === null}
               focusSignal={activeChat?.id ?? null}

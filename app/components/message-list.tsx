@@ -1,25 +1,27 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { ChatMessage } from "@/app/lib/types";
+import type {Chat, ChatMessage} from "@/app/lib/types";
 import {useMeQuery} from "@/app/lib/use-me";
+import Image from "next/image";
+
 
 export function MessageList({
   messages,
-  hasActiveChat,
+  activeChat,
 }: {
   messages: ChatMessage[];
-  hasActiveChat: boolean;
+  activeChat: Chat | null;
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
 	const meQuery = useMeQuery()
-
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  if (!hasActiveChat) {
+
+  if (!activeChat) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
         Выберите чат, чтобы начать переписку
@@ -35,6 +37,7 @@ export function MessageList({
     );
   }
 
+
   return (
     <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
       {messages.map((message) => (
@@ -48,9 +51,17 @@ export function MessageList({
         >
           <span className="text-xs opacity-70">{meQuery.data?.id === message.userId ? '' : message.userName}</span>
           <p className="whitespace-pre-wrap wrap-break-word">{message.content}</p>
-          <span className="mt-1 self-end text-[10px] opacity-60">
-            {new Date(message.createdAt).toLocaleTimeString()}
-          </span>
+          <div className="flex items-center justify-end gap-2">
+            <span className="mt-1 self-end text-[10px] opacity-60">
+              {new Date(message.createdAt).toLocaleTimeString()}
+            </span>
+            {meQuery.data?.id === message.userId &&
+              <div className="w-4 h-4 flex items-center justify-center relative opacity-50">
+                <Image src={message.isDeletedServer ? message.isRead ? "two-arrow.svg" : 'one-arrow.svg' : 'time.svg'} fill sizes="12px" alt="arrow-icon" />
+              </div>
+            }
+          </div>
+
         </div>
       ))}
       <div ref={bottomRef} />

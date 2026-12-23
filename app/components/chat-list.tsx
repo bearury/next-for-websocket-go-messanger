@@ -15,12 +15,6 @@ type ChatListProps = {
     onSelect: (chat: Chat) => void
 }
 
-const chatTypeLabel: Record<Chat['type'], string> = {
-    chat: 'личный',
-    group: 'группа',
-    chain: 'цепочка',
-}
-
 export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
   const queryClient = useQueryClient()
   const { data: chats, error, isError, isPending, refetch } = useChatsQuery()
@@ -130,7 +124,7 @@ export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
                 type='button'
                 onClick={() => onSelect(chat)}
                 aria-current={isActive ? 'true' : undefined}
-                className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors ${
+                className={`flex w-full items-center gap-2 rounded-lg px-4 py-2 text-left text-sm transition-colors relative ${
                   isActive
                     ? 'bg-foreground text-background'
                     : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
@@ -151,18 +145,26 @@ export default function ChatList({ activeChatId, onSelect }: ChatListProps) {
                   </span>
                   : <span>Пока не релизовано</span>
                 }
-							<div className='w-full flex items-center justify-between'>
-								<div className='flex gap-1.5'>
-									<span className='min-w-0 flex-1 truncate'>{getNameChat(chat)}</span>
-									{
-										chat.type === 'chat' && <OnlineIndicator lastSeenAt={chat.users[0].last_seen_at} />
-									}
-								</div>
-								<span className='shrink-0 text-[10px] uppercase opacity-60'>
-                  {chatTypeLabel[chat.type]}
-                </span>
-							</div>
+                <div className='w-full flex items-center justify-between'>
+                  <div className='flex gap-1.5'>
+                    <span className='min-w-0 flex-1 truncate'>{getNameChat(chat)}</span>
+                    {
+                      chat.type === 'chat' && <OnlineIndicator lastSeenAt={chat.users[0].last_seen_at} />
+                    }
+                  </div>
+                  <div className='w-4 h-4 flex items-center justify-center relative'>
+                    {chat.type === 'chat' ?
+                      <Image src={isActive ? "people-dark.svg" : 'people-light.svg'} alt="icon-people" fill sizes="12px" /> :
+                      <Image src={isActive ? "people-dark.svg" : 'people-light.svg'} alt="icon-peoples" fill sizes="12px" />
+                    }
+                  </div>
+                </div>
 
+                {chat.unreadCount > 0 &&
+                  <div className="absolute w-4 h-4 right-0.5 top-0.5 flex items-center justify-center  bg-zinc-700 rounded-full">
+                    <div className="text-[10px]/[10px] text-center">{chat.unreadCount}</div>
+                  </div>
+                }
               </button>
             </li>
           )

@@ -27,11 +27,13 @@ export const WSNotifyTypeKey = {
 	NOTIFY_READ: 'notify_read',
 	NOTIFY_OFFLINE: 'notify_offline',
 	NOTIFY_ONLINE: 'notify_online',
+  NOTIFY_TYPING: 'notify_typing',
 }
 
 export type WSNotifyType = (typeof WSNotifyTypeKey)[keyof typeof WSNotifyTypeKey]
 
 export interface PayloadWsMessage {
+  clientId: string,
 	content: string,
 	from: string,
 	to: {
@@ -52,6 +54,7 @@ export interface PayloadWsNotify{
 		id: string
 		type: string
 	} | null
+  clientId?: string,
 }
 
 export type WsMessage =
@@ -96,15 +99,25 @@ export type IncomingChatPayload = {
   from?: string
   content?: string
   timestamp?: string
+  to?: {
+    id: string,
+    type: string
+  }
 }
 
-export type ChatMessage = {
+export type ChatMessageDto = {
   id: string
   userId: string
   userName: string
   chatId: string
   content: string
   createdAt: string
+  isDelivered: boolean
+  isRead: boolean
+}
+
+export interface ChatMessage extends ChatMessageDto {
+  isDeletedServer: boolean
 }
 
 export type Chat = {
