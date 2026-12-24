@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Providers } from "./providers";
 import "./globals.css";
 import {WsProvider} from "@/app/components/ws-provider";
+import {Toaster} from "sonner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,13 +26,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="ru"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
-        <Providers>
-			<WsProvider>
-				{children}
-			</WsProvider>
-		</Providers>
-      </body>
+    <body className="min-h-full flex flex-col">
+    <Toaster />
+    <Providers>
+      <WsProvider>
+        {children}
+      </WsProvider>
+    </Providers>
+    </body>
     </html>
   );
 }

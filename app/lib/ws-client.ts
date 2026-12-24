@@ -1,11 +1,11 @@
 import {HEARTBEAT_INTERVAL_MS, WS_BASE_URL} from './config'
 import {
-	PayloadWsHeartbeat,
-	PayloadWsMessage,
-	PayloadWsNotify,
-	WsConnectionStatus,
-	WsMessage,
-	WSType, WSTypeKey
+  PayloadWsHeartbeat,
+  PayloadWsMessage,
+  PayloadWsNotify, PayloadWsRemoveMessage,
+  WsConnectionStatus,
+  WsMessage,
+  WSType, WSTypeKey
 } from './types'
 
 type MessageHandler = (message: WsMessage) => void
@@ -101,7 +101,7 @@ export class WsClient {
         this.statusHandlers.clear()
     }
 
-    send(type: WSType, payload: PayloadWsMessage): boolean {
+    send(type: WSType, payload: PayloadWsMessage | PayloadWsRemoveMessage): boolean {
         if (this.socket?.readyState !== WebSocket.OPEN) {
             return false
         }

@@ -6,9 +6,9 @@ import {queryKeys} from './query-keys'
 import {
   ChatMessage,
   IncomingChatPayload,
-  PayloadWsMessage,
+  PayloadWsMessage, PayloadWsRemoveMessage, TypePayloadWsRemoveMessage,
   User,
-  WsMessage, WSNotifyTypeKey,
+  WSNotifyTypeKey,
   WSTypeKey,
 } from './types'
 import {useToken} from './use-token'
@@ -28,6 +28,19 @@ function appendMessage(
         ...(prev ?? []),
         message,
     ])
+}
+
+function removeMessage(
+  queryClient: QueryClient,
+  chatId: string,
+  messageId: string,
+): void {
+  queryClient.setQueryData<ChatMessage[]>(queryKeys.messages(chatId), (prev) => {
+    if (prev) {
+      return prev.filter(message => message.id !== messageId)
+    }
+    return []
+  })
 }
 
 /**
@@ -52,7 +65,7 @@ export function useMessagesQuery(chatId: string | null) {
 }
 
 export function useMessages(activeChatId: string | null) {
-	const { client, status, error, reconnect } = useWs()
+	const { client, status, error, subscribeToMessage } = useWs()
 	const meQuery= useMeQuery()
 	const queryClient = useQueryClient()
 	const { data: chats, refetch } = useChatsQuery()
@@ -70,18 +83,12 @@ export function useMessages(activeChatId: string | null) {
 	useEffect(() => {
 		if (!client) return
 
-		return client.onMessage((message: WsMessage) => {
-			if (message.type !== WSTypeKey.MESSAGE) return
-
-      console.log('📨 Новое сообщение: ', message.payload)
-
-
-			const chatExists = chats?.some((c) => c.id === message.payload?.to.id)
+		return subscribeToMessage((payload: IncomingChatPayload) => {
+			const chatExists = chats?.some((c) => c.id === payload.to?.id)
 			if (!chatExists) {
 				refetch()
 			}
 
-      const payload = message.payload as IncomingChatPayload
 
 			const chatId = activeChatIdRef.current
 			if (chatId && payload.to?.id === chatId) {
@@ -107,7 +114,7 @@ export function useMessages(activeChatId: string | null) {
         }
       }
 		})
-	}, [client, queryClient, chats, refetch, incrementUnreadCount, meQuery.data, sendNotify])
+	}, [client, queryClient, chats, refetch, incrementUnreadCount, meQuery.data, sendNotify, subscribeToMessage])
 
 	const sendMessage = useCallback(
 		(user: User, content: string) => {
@@ -143,5 +150,30 @@ export function useMessages(activeChatId: string | null) {
 		[client, queryClient],
 	)
 
-	return { messages, status, error, sendMessage, reconnect }
+  const sendRemoveMessage = useCallback(
+    (messageId: string, type: TypePayloadWsRemoveMessage) => {
+      const chatId = activeChatIdRef.current
+      if (!client || !chatId) return false
+
+      const payload: PayloadWsRemoveMessage = {
+        messageId,
+        chatId,
+        type
+      }
+
+
+      const sent = client.send(WSTypeKey.REMOVE_MESSAGE, payload)
+
+      console.log('[154] 🐬: ', sent)
+
+      if (sent) {
+        removeMessage(queryClient, chatId, messageId)
+      }
+
+      return sent
+    },
+    [client, queryClient],
+  )
+
+	return { messages, status, error, sendMessage, sendRemoveMessage }
 }

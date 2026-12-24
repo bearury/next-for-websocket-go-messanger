@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import type {Chat, ChatMessage} from "@/app/lib/types";
 import {useMeQuery} from "@/app/lib/use-me";
 import Image from "next/image";
+import {toast} from "sonner";
+import {useMessages} from "@/app/lib/use-messages";
 
 
 export function MessageList({
@@ -15,6 +17,75 @@ export function MessageList({
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
 	const meQuery = useMeQuery()
+  const {sendRemoveMessage} = useMessages(activeChat?.id ?? null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    message: ChatMessage;
+  } | null>(null);
+
+  const handleContextMenu = (
+    e: React.MouseEvent,
+    message: ChatMessage
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    setContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      message,
+    });
+  };
+
+
+  useLayoutEffect(() => {
+    if (!contextMenu || !menuRef.current) return;
+
+    const menu = menuRef.current;
+    const rect = menu.getBoundingClientRect();
+
+    const padding = 8; // отступ от границы экрана
+    const offset = 12; // сдвиг от курсора
+
+    let x = contextMenu.x + offset;
+    let y = contextMenu.y + offset;
+
+    // Выход за правую границу
+    if (x + rect.width > window.innerWidth - padding) {
+      x = window.innerWidth - rect.width - offset;
+    }
+
+    // Выход за нижнюю границу
+    if (y + rect.height > window.innerHeight - padding) {
+      y = window.innerHeight - rect.height - offset;
+    }
+
+    // Защита от выхода за левую и верхнюю границы
+    x = Math.max(padding, x);
+    y = Math.max(padding, y);
+
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+  }, [contextMenu]);
+
+  useEffect(() => {
+    const closeMenu = () => setContextMenu(null);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeMenu();
+    };
+
+    window.addEventListener("click", closeMenu);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.removeEventListener("click", closeMenu);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -37,12 +108,19 @@ export function MessageList({
     );
   }
 
+  const handleRemoveMessage = (messageId: string) => {
+    sendRemoveMessage(messageId, 'all')
+    toast.error('Удалено')
+    setContextMenu(null);
+  }
+
 
   return (
     <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
       {messages.map((message) => (
         <div
           key={message.id}
+          onContextMenu={(e) => handleContextMenu(e, message)}
           className={`flex max-w-[80%] flex-col rounded-2xl px-4 py-2 text-sm ${
             meQuery.data?.id === message.userId
               ? "self-end rounded-br-none bg-foreground text-background"
@@ -65,6 +143,50 @@ export function MessageList({
         </div>
       ))}
       <div ref={bottomRef} />
+
+      {contextMenu && (
+        <div
+          ref={menuRef}
+          className="fixed z-50 min-w-48 rounded-lg border bg-white p-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+          style={{
+            left: contextMenu.x,
+            top: contextMenu.y,
+          }}
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <button
+            className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            onClick={() => {
+              navigator.clipboard.writeText(contextMenu.message.content);
+              setContextMenu(null);
+            }}
+          >
+            Копировать
+          </button>
+
+          {contextMenu.message.userId === meQuery.data?.id && (
+            <>
+              <button
+                className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                onClick={() => {
+                  // TODO: Редактирование сообщения
+                  setContextMenu(null);
+                }}
+              >
+                Редактировать
+              </button>
+
+              <button
+                className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-950"
+                onClick={() => handleRemoveMessage(contextMenu.message.id)}
+              >
+                Удалить
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

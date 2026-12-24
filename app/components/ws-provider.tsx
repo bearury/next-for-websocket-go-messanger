@@ -5,6 +5,7 @@ import { WsClient } from '../lib/ws-client'
 import { useToken } from '../lib/use-token'
 import { useMeQuery } from '@/app/lib/use-me'
 import {
+  IncomingChatPayload,
   PayloadWsNotify,
   User,
   WsConnectionStatus,
@@ -15,6 +16,7 @@ import {
 } from '../lib/types'
 import {useReadMessage} from "@/app/lib/use-read-message";
 import {useDeliveredMessage} from "@/app/lib/use-delivered-message";
+import {useRemoveMessage} from "@/app/lib/use-remove-message";
 
 interface WsContextValue {
 	client: WsClient | null
@@ -26,6 +28,9 @@ interface WsContextValue {
   offlineNotification: PayloadWsNotify | null
   subscribeToNotify: (callback: (payload: PayloadWsNotify) => void) => () => void
   onTypingUserId: Map<string, string[]>
+  subscribeToMessage: (
+    callback: (payload: IncomingChatPayload) => void
+  ) => () => void;
 }
 
 const WsContext = createContext<WsContextValue | null>(null)
@@ -35,6 +40,7 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
   const meQuery = useMeQuery()
   const readMessage = useReadMessage()
   const deliveredMessage = useDeliveredMessage()
+  const removeMessage = useRemoveMessage()
 
   const [client, setClient] = useState<WsClient | null>(null)
   const [status, setStatus] = useState<WsConnectionStatus>('idle')
@@ -61,10 +67,10 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
     userRef.current = meQuery.data
   }, [meQuery.data])
 
-  const handlersRef = useRef({ readMessage, deliveredMessage })
+  const handlersRef = useRef({ readMessage, deliveredMessage, removeMessage })
   useEffect(() => {
-    handlersRef.current = { readMessage, deliveredMessage }
-  }, [readMessage, deliveredMessage])
+    handlersRef.current = { readMessage, deliveredMessage, removeMessage }
+  }, [readMessage, deliveredMessage, removeMessage])
 
   const listenersRef = useRef(new Set<(payload: PayloadWsNotify) => void>())
 
@@ -74,6 +80,22 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
       listenersRef.current.delete(callback)
     }
   }, [])
+
+
+  const messageListenersRef = useRef(
+    new Set<(payload: IncomingChatPayload) => void>()
+  );
+
+  const subscribeToMessage = useCallback(
+    (callback: (payload: IncomingChatPayload) => void) => {
+      messageListenersRef.current.add(callback);
+
+      return () => {
+        messageListenersRef.current.delete(callback);
+      };
+    },
+    []
+  );
 
   useEffect(() => {
     if (!token) return
@@ -89,33 +111,41 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
 
     // Подписываемся на уведомления сразу при создании ws
     const unsubscribeMessage = ws.onMessage((message: WsMessage) => {
-      if (message.type !== WSTypeKey.NOTIFY) return
+      if (message.type === WSTypeKey.MESSAGE) {
+        const payload = message.payload as IncomingChatPayload;
+        console.log('📩 Новое сообщение: ', payload)
+        messageListenersRef.current.forEach((listener) => listener(payload));
+      } else if (message.type === WSTypeKey.NOTIFY) {
+        const payload = message.payload
+        console.log('🔔 Новое оповещение: ', payload)
 
-      const payload = message.payload
-      console.log('🔔 Новое оповещение: ', payload)
+        listenersRef.current.forEach((listener) => listener(payload))
 
-      listenersRef.current.forEach((listener) => listener(payload))
+        if (payload.type === WSNotifyTypeKey.NOTIFY_ONLINE) {
+          setOnlineNotification(payload)
+          setOfflineNotification(null)
+        }
 
-      if (payload.type === WSNotifyTypeKey.NOTIFY_ONLINE) {
-        setOnlineNotification(payload)
-        setOfflineNotification(null)
-      }
+        if (payload.type === WSNotifyTypeKey.NOTIFY_OFFLINE) {
+          setOnlineNotification(null)
+          setOfflineNotification(payload)
+        }
 
-      if (payload.type === WSNotifyTypeKey.NOTIFY_OFFLINE) {
-        setOnlineNotification(null)
-        setOfflineNotification(payload)
-      }
+        if (payload.type === WSNotifyTypeKey.NOTIFY_READ && payload.to?.id) {
+          handlersRef.current.readMessage(payload.to.id)
+        }
 
-      if (payload.type === WSNotifyTypeKey.NOTIFY_READ && payload.to?.id) {
-        handlersRef.current.readMessage(payload.to.id)
-      }
+        if (payload.type === WSNotifyTypeKey.NOTIFY_DELIVERY && payload.to?.id && payload.clientId) {
+          handlersRef.current.deliveredMessage(payload.to.id, payload.clientId)
+        }
 
-      if (payload.type === WSNotifyTypeKey.NOTIFY_DELIVERY && payload.to?.id && payload.clientId) {
-        handlersRef.current.deliveredMessage(payload.to.id, payload.clientId)
-      }
+        if (payload.type === WSNotifyTypeKey.NOTIFY_TYPING && payload.to?.id) {
+          handleTyping(payload.to.id, payload.from)
+        }
 
-      if (payload.type === WSNotifyTypeKey.NOTIFY_TYPING && payload.to?.id) {
-        handleTyping(payload.to.id, payload.from)
+        if (payload.type === WSNotifyTypeKey.NOTIFY_REMOVE_MESSAGE && payload.to?.id && payload.messageId) {
+          handlersRef.current.removeMessage(payload.to.id, payload.messageId)
+        }
       }
     })
 
@@ -199,6 +229,7 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
       offlineNotification,
       onTypingUserId,
       subscribeToNotify,
+      subscribeToMessage,
     }),
     [
       client,
@@ -210,6 +241,7 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
       offlineNotification,
       onTypingUserId,
       subscribeToNotify,
+      subscribeToMessage,
     ],
   )
 

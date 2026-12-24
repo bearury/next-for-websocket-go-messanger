@@ -16,6 +16,7 @@ export type AuthResponse = {
 
 export const WSTypeKey = {
 	MESSAGE: 'message',
+  REMOVE_MESSAGE: 'remove_message',
 	NOTIFY: 'notify',
 	PING: 'ping'
 } as const;
@@ -28,6 +29,7 @@ export const WSNotifyTypeKey = {
 	NOTIFY_OFFLINE: 'notify_offline',
 	NOTIFY_ONLINE: 'notify_online',
   NOTIFY_TYPING: 'notify_typing',
+  NOTIFY_REMOVE_MESSAGE: 'notify_remove_message',
 }
 
 export type WSNotifyType = (typeof WSNotifyTypeKey)[keyof typeof WSNotifyTypeKey]
@@ -40,6 +42,14 @@ export interface PayloadWsMessage {
 		id: string
 		type: string
 	}
+}
+
+export type TypePayloadWsRemoveMessage = "all" | "me"
+
+export interface PayloadWsRemoveMessage {
+  messageId: string,
+  chatId: string,
+  type: "all" | "me",
 }
 
 export interface PayloadWsHeartbeat {
@@ -55,6 +65,7 @@ export interface PayloadWsNotify{
 		type: string
 	} | null
   clientId?: string,
+  messageId?: string
 }
 
 export type WsMessage =
