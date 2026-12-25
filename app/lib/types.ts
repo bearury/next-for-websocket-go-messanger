@@ -73,11 +73,6 @@ export type WsMessage =
 	| { type: typeof WSTypeKey.NOTIFY; payload: PayloadWsNotify }
 	| { type: typeof WSTypeKey.PING; payload: PayloadWsHeartbeat };
 
-export type OutgoingChatPayload = {
-    content: string
-    to?: string
-    chat_id?: string
-}
 
 export interface UserAvatar {
 	id: string
@@ -109,6 +104,7 @@ export type IncomingChatPayload = {
   id?: string
   from?: string
   content?: string
+  clientId?: string
   timestamp?: string
   to?: {
     id: string,

@@ -1,10 +1,11 @@
 'use client'
 
-import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react'
+import {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react'
 import { WsClient } from '../lib/ws-client'
 import { useToken } from '../lib/use-token'
 import { useMeQuery } from '@/app/lib/use-me'
 import {
+  Chat,
   IncomingChatPayload,
   PayloadWsNotify,
   User,
@@ -17,9 +18,10 @@ import {
 import {useReadMessage} from "@/app/lib/use-read-message";
 import {useDeliveredMessage} from "@/app/lib/use-delivered-message";
 import {useRemoveMessage} from "@/app/lib/use-remove-message";
+import {useAppendMessage} from "@/app/lib/use-append-message";
 
 interface WsContextValue {
-	client: WsClient | null
+  clientRef: React.RefObject<WsClient | null>
 	status: WsConnectionStatus
 	error: Event | null
 	reconnect: () => void
@@ -31,6 +33,8 @@ interface WsContextValue {
   subscribeToMessage: (
     callback: (payload: IncomingChatPayload) => void
   ) => () => void;
+  activeChat: Chat | null
+  setActiveChat: (chat: Chat | null) => void
 }
 
 const WsContext = createContext<WsContextValue | null>(null)
@@ -41,10 +45,13 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
   const readMessage = useReadMessage()
   const deliveredMessage = useDeliveredMessage()
   const removeMessage = useRemoveMessage()
+  const appendMessage = useAppendMessage()
 
-  const [client, setClient] = useState<WsClient | null>(null)
+  const clientRef = useRef<WsClient | null>(null)
   const [status, setStatus] = useState<WsConnectionStatus>('idle')
   const [error, setError] = useState<Event | null>(null)
+  const [activeChat, setActiveChat] = useState<Chat | null>(null)
+  const activeChatRef = useRef<Chat | null>(null)
   const [offlineNotification, setOfflineNotification] = useState<PayloadWsNotify | null>(null)
   const [onLineNotification, setOnlineNotification] = useState<PayloadWsNotify | null>(null)
   const [onTypingUserId, setOnTypingUserId] = useState<Map<string, string[]>>(new Map)
@@ -62,15 +69,19 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    activeChatRef.current = activeChat
+  }, [activeChat])
+
   const userRef = useRef(meQuery.data)
   useEffect(() => {
     userRef.current = meQuery.data
   }, [meQuery.data])
 
-  const handlersRef = useRef({ readMessage, deliveredMessage, removeMessage })
+  const handlersRef = useRef({ appendMessage, readMessage, deliveredMessage, removeMessage })
   useEffect(() => {
-    handlersRef.current = { readMessage, deliveredMessage, removeMessage }
-  }, [readMessage, deliveredMessage, removeMessage])
+    handlersRef.current = { appendMessage, readMessage, deliveredMessage, removeMessage }
+  }, [appendMessage, readMessage, deliveredMessage, removeMessage])
 
   const listenersRef = useRef(new Set<(payload: PayloadWsNotify) => void>())
 
@@ -96,13 +107,27 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+  const sendNotify = useCallback(
+    (user: User, chatId: string, type: WSNotifyType) => {
+      if (!clientRef.current || !chatId) return false
+
+      return clientRef.current.sendNotify(WSTypeKey.NOTIFY, {
+        type,
+        from: user.id,
+        timestamp: Date.now(),
+        to: { id: chatId, type: 'chat' },
+      })
+    },
+    [],
+  )
+
 
   useEffect(() => {
     if (!token) return
 
     const ws = new WsClient(token)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setClient(ws)
+
+    clientRef.current = ws
 
     const unsubscribeStatus = ws.onStatusChange((newStatus, err) => {
       setStatus(newStatus)
@@ -113,8 +138,14 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
     const unsubscribeMessage = ws.onMessage((message: WsMessage) => {
       if (message.type === WSTypeKey.MESSAGE) {
         const payload = message.payload as IncomingChatPayload;
-        console.log('📩 Новое сообщение: ', payload)
+        console.log('📩 Новое сообщение: ',  payload, activeChatRef.current)
+
+        if (activeChatRef.current?.id) {
+          handlersRef.current.appendMessage(payload, activeChatRef.current.id, sendNotify)
+        }
+
         messageListenersRef.current.forEach((listener) => listener(payload));
+
       } else if (message.type === WSTypeKey.NOTIFY) {
         const payload = message.payload
         console.log('🔔 Новое оповещение: ', payload)
@@ -135,8 +166,8 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
           handlersRef.current.readMessage(payload.to.id)
         }
 
-        if (payload.type === WSNotifyTypeKey.NOTIFY_DELIVERY && payload.to?.id && payload.clientId) {
-          handlersRef.current.deliveredMessage(payload.to.id, payload.clientId)
+        if (payload.type === WSNotifyTypeKey.NOTIFY_DELIVERY && payload.to?.id && payload.clientId && payload.messageId) {
+          handlersRef.current.deliveredMessage(payload.to.id, payload.messageId, payload.clientId)
         }
 
         if (payload.type === WSNotifyTypeKey.NOTIFY_TYPING && payload.to?.id) {
@@ -198,52 +229,31 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
       unsubscribeStatus()
       unsubscribeMessage()
       ws.dispose()
-      setClient(null)
+
+      if (clientRef.current === ws) {
+        clientRef.current = null
+      }
     }
-  }, [token])
+  }, [sendNotify, token])
 
-  const reconnect = useCallback(() => client?.connect(), [client])
+  const reconnect = useCallback(() => {
+    clientRef.current?.connect()
+  }, [])
 
-  const sendNotify = useCallback(
-    (user: User, chatId: string, type: WSNotifyType) => {
-      if (!client || !chatId) return false
-
-      return client.sendNotify(WSTypeKey.NOTIFY, {
-        type,
-        from: user.id,
-        timestamp: Date.now(),
-        to: { id: chatId, type: 'chat' },
-      })
-    },
-    [client],
-  )
-
-  const value = useMemo(
-    () => ({
-      client,
-      status,
-      error,
-      reconnect,
-      sendNotify,
-      onLineNotification,
-      offlineNotification,
-      onTypingUserId,
-      subscribeToNotify,
-      subscribeToMessage,
-    }),
-    [
-      client,
-      status,
-      error,
-      reconnect,
-      sendNotify,
-      onLineNotification,
-      offlineNotification,
-      onTypingUserId,
-      subscribeToNotify,
-      subscribeToMessage,
-    ],
-  )
+  const value = {
+    clientRef,
+    status,
+    error,
+    reconnect,
+    sendNotify,
+    onLineNotification,
+    offlineNotification,
+    onTypingUserId,
+    subscribeToNotify,
+    subscribeToMessage,
+    activeChat,
+    setActiveChat
+  }
 
   return <WsContext.Provider value={value}>{children}</WsContext.Provider>
 }

@@ -108,9 +108,20 @@ export function MessageList({
     );
   }
 
+  const handleCopyMessage = (messageContent: string) => {
+    navigator.clipboard.writeText(messageContent);
+    toast.info('Скопировано')
+    setContextMenu(null);
+  }
+
   const handleRemoveMessage = (messageId: string) => {
     sendRemoveMessage(messageId, 'all')
     toast.error('Удалено')
+    setContextMenu(null);
+  }
+
+  const handleEditMessage = (messageId: string) => {
+    toast.warning('Изменено')
     setContextMenu(null);
   }
 
@@ -157,10 +168,7 @@ export function MessageList({
         >
           <button
             className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            onClick={() => {
-              navigator.clipboard.writeText(contextMenu.message.content);
-              setContextMenu(null);
-            }}
+            onClick={() => handleCopyMessage(contextMenu.message.content)}
           >
             Копировать
           </button>
@@ -169,10 +177,7 @@ export function MessageList({
             <>
               <button
                 className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                onClick={() => {
-                  // TODO: Редактирование сообщения
-                  setContextMenu(null);
-                }}
+                onClick={() => handleEditMessage(contextMenu.message.id)}
               >
                 Редактировать
               </button>

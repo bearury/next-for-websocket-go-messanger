@@ -13,11 +13,12 @@ import {useMeQuery} from "@/app/lib/use-me";
 import Image from "next/image";
 import Link from "next/link";
 import {useNotifications} from "@/app/lib/use-notifications";
+import {useWs} from "@/app/components/ws-provider";
 
 function MessengerContent() {
   const { logout } = useAuth()
 	const meQuery = useMeQuery()
-  const [activeChat, setActiveChat] = useState<Chat | null>(null)
+  const {activeChat, setActiveChat} = useWs()
   const { messages, status, sendMessage, reconnect } = useMessages(activeChat?.id ?? null)
   const { onTypingUserId } = useNotifications()
 
