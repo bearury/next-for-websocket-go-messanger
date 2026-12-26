@@ -1,19 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import {useMeQuery} from "@/app/lib/use-me";
 import {User, WSNotifyTypeKey} from "@/app/lib/types";
 import {useWs} from "@/app/components/ws-provider";
 
-export function MessageInput({sendMessageAction,  disabled,  focusSignal, chatId}: {
+export function MessageInput({sendMessageAction,  disabled,  focusSignal, chatId, content, setContentAction, editMode, canselEditModeAction}: {
   sendMessageAction: (user: User, content: string) => void;
   disabled?: boolean;
   focusSignal?: string | null;
   chatId: string | null;
+  content: string;
+  setContentAction: (value: string) => void;
+  editMode: boolean;
+  canselEditModeAction: () => void
 }) {
 	const meQuery = useMeQuery()
   const { sendNotify } = useWs();
-  const [content, setContent] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const lastTypingSentRef = useRef<number>(0);
 
@@ -26,6 +29,12 @@ export function MessageInput({sendMessageAction,  disabled,  focusSignal, chatId
     lastTypingSentRef.current = 0;
   }, [chatId]);
 
+  useEffect(() => {
+    if (editMode) {
+      inputRef.current?.focus();
+    }
+  }, [editMode]);
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 		const user = meQuery.data
@@ -33,7 +42,7 @@ export function MessageInput({sendMessageAction,  disabled,  focusSignal, chatId
     const trimmed = content.trim();
     if (!trimmed || !user || disabled) return;
 		sendMessageAction(user, trimmed);
-    setContent("");
+    setContentAction("");
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -44,7 +53,7 @@ export function MessageInput({sendMessageAction,  disabled,  focusSignal, chatId
   }
 
   function handleInput(value:string):void {
-    setContent(value)
+    setContentAction(value)
 
     const user = meQuery.data;
     if (!user || !chatId || !value.trim()) return;
@@ -72,6 +81,14 @@ export function MessageInput({sendMessageAction,  disabled,  focusSignal, chatId
         placeholder="Введите сообщение..."
         className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900"
       />
+
+      {editMode && <button
+        onClick={canselEditModeAction}
+	      type="button"
+	      className="rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-zinc-200"
+      >
+        X
+      </button>}
       <button
         type="submit"
         disabled={disabled || !content.trim()}

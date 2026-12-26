@@ -1,13 +1,13 @@
 'use client'
 
-import {useMemo, useState} from 'react'
+import {useCallback, useMemo, useState} from 'react'
 import { ConnectionStatus } from '@/app/components/connection-status'
 import { MessageInput } from '@/app/components/message-input'
 import { MessageList } from '@/app/components/message-list'
 import { ProtectedRoute } from '@/app/components/protected-route'
 import { useAuth } from '@/app/lib/use-auth'
 import { useMessages } from '@/app/lib/use-messages'
-import {Chat} from '@/app/lib/types'
+import {Chat, ChatMessage, User} from '@/app/lib/types'
 import Sidebar from '../components/sidebar'
 import {useMeQuery} from "@/app/lib/use-me";
 import Image from "next/image";
@@ -19,7 +19,9 @@ function MessengerContent() {
   const { logout } = useAuth()
 	const meQuery = useMeQuery()
   const {activeChat, setActiveChat} = useWs()
-  const { messages, status, sendMessage, reconnect } = useMessages(activeChat?.id ?? null)
+  const [content, setContent] = useState("");
+  const [editMessage, setEditMessage] = useState<ChatMessage | null>(null);
+  const { messages, status, sendMessage, sendEditMessage, reconnect } = useMessages(activeChat?.id ?? null)
   const { onTypingUserId } = useNotifications()
 
   const isConnected = status === 'open'
@@ -27,7 +29,6 @@ function MessengerContent() {
   function handleChangeActiveChat(chat: Chat): void {
     setActiveChat(chat)
   }
-
 
   const typingUserName = useMemo(() => {
     if (!activeChat) return [];
@@ -39,6 +40,25 @@ function MessengerContent() {
       .filter((user) => typingIds.includes(user.id))
       .map((user) => user.username);
   }, [activeChat, onTypingUserId]);
+
+  const handleSetIsEditMessage = useCallback((message:ChatMessage) => {
+    setEditMessage(message)
+    setContent(message.content)
+  }, [])
+
+  const handleSendMessage = useCallback((user: User, content: string) => {
+    if (editMessage) {
+      sendEditMessage(editMessage.id, content)
+    } else {
+      sendMessage(user, content)
+    }
+    setEditMessage(null)
+  }, [editMessage, sendEditMessage, sendMessage])
+
+  const handleCanselEditMode = useCallback(() => {
+    setEditMessage(null)
+    setContent('')
+  }, [])
 
   return (
       <div className='flex h-screen flex-col bg-background'>
@@ -80,10 +100,14 @@ function MessengerContent() {
           <Sidebar activeChatId={activeChat?.id ?? null} onSelectChat={handleChangeActiveChat} />
 
           <div className='flex min-w-0 flex-1 flex-col'>
-            <MessageList messages={messages} activeChat={activeChat} />
+            <MessageList setIsEditMessageAction={handleSetIsEditMessage} messages={messages} activeChat={activeChat} />
             <MessageInput
+              editMode={!!editMessage}
+              canselEditModeAction={handleCanselEditMode}
+              content={content}
+              setContentAction={setContent}
               chatId={activeChat?.id ?? null}
-              sendMessageAction={sendMessage}
+              sendMessageAction={handleSendMessage}
               disabled={!isConnected || activeChat === null}
               focusSignal={activeChat?.id ?? null}
             />

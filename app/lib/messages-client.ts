@@ -49,6 +49,7 @@ function mapMessageDtoToChatMessage(dto: ChatMessageDto): ChatMessage {
     userName: dto.userName ?? 'Unknown',
     content: dto.content,
     createdAt: dto.createdAt,
+    updatedAt: dto.updatedAt,
     isDelivered: Boolean(dto.isDelivered),
     isRead: Boolean(dto.isRead),
     isDeletedServer: true

@@ -1,14 +1,14 @@
 import {HEARTBEAT_INTERVAL_MS, WS_BASE_URL} from './config'
 import {
+  PayloadWsEditMessage,
   PayloadWsHeartbeat,
   PayloadWsMessage,
-  PayloadWsNotify, PayloadWsRemoveMessage,
-  WsConnectionStatus,
-  WsMessage,
+  PayloadWsRemoveMessage, PayloadWsSendNotify,
+  WsConnectionStatus, WsMessageIncoming,
   WSType, WSTypeKey
 } from './types'
 
-type MessageHandler = (message: WsMessage) => void
+type MessageHandler = (message: WsMessageIncoming) => void
 type StatusHandler = (status: WsConnectionStatus, error?: Event) => void
 
 export class WsClient {
@@ -101,7 +101,7 @@ export class WsClient {
         this.statusHandlers.clear()
     }
 
-    send(type: WSType, payload: PayloadWsMessage | PayloadWsRemoveMessage): boolean {
+    send(type: WSType, payload: PayloadWsMessage | PayloadWsRemoveMessage | PayloadWsEditMessage): boolean {
         if (this.socket?.readyState !== WebSocket.OPEN) {
             return false
         }
@@ -131,7 +131,7 @@ export class WsClient {
 		}
 	}
 
-	sendNotify(type: WSType, payload: PayloadWsNotify): boolean {
+	sendNotify(type: WSType, payload: PayloadWsSendNotify): boolean {
 		if (this.socket?.readyState !== WebSocket.OPEN) {
 			return false
 		}
@@ -171,13 +171,13 @@ export class WsClient {
     }
 
     private handleMessage(rawData: unknown): void {
-      let message: WsMessage
+      let message: WsMessageIncoming
 
       try {
         if (typeof rawData !== 'string') {
           throw new Error('Некорректный формат сообщения')
         }
-        message = JSON.parse(rawData) as WsMessage
+        message = JSON.parse(rawData) as WsMessageIncoming
       } catch {
             return
       }

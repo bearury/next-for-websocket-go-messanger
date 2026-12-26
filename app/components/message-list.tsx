@@ -9,11 +9,13 @@ import {useMessages} from "@/app/lib/use-messages";
 
 
 export function MessageList({
-  messages,
-  activeChat,
+                              messages,
+                              activeChat,
+                              setIsEditMessageAction
 }: {
   messages: ChatMessage[];
   activeChat: Chat | null;
+  setIsEditMessageAction: (message: ChatMessage) => void
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
 	const meQuery = useMeQuery()
@@ -120,8 +122,8 @@ export function MessageList({
     setContextMenu(null);
   }
 
-  const handleEditMessage = (messageId: string) => {
-    toast.warning('Изменено')
+  const handleEditMessage = (message: ChatMessage) => {
+    setIsEditMessageAction(message)
     setContextMenu(null);
   }
 
@@ -132,7 +134,7 @@ export function MessageList({
         <div
           key={message.id}
           onContextMenu={(e) => handleContextMenu(e, message)}
-          className={`flex max-w-[80%] flex-col rounded-2xl px-4 py-2 text-sm ${
+          className={`flex max-w-[80%] min-w-50 flex-col rounded-2xl px-4 py-2 text-sm ${
             meQuery.data?.id === message.userId
               ? "self-end rounded-br-none bg-foreground text-background"
               : "self-start rounded-bl-none bg-zinc-100 dark:bg-zinc-800"
@@ -141,8 +143,12 @@ export function MessageList({
           <span className="text-xs opacity-70">{meQuery.data?.id === message.userId ? '' : message.userName}</span>
           <p className="whitespace-pre-wrap wrap-break-word">{message.content}</p>
           <div className="flex items-center justify-end gap-2">
+            {message.updatedAt && <span className="mt-1 self-end text-[10px] opacity-60">Ред</span>}
             <span className="mt-1 self-end text-[10px] opacity-60">
-              {new Date(message.createdAt).toLocaleTimeString()}
+              {message.updatedAt ?
+                new Date(message.updatedAt).toLocaleString() :
+                new Date(message.createdAt).toLocaleTimeString()
+              }
             </span>
             {meQuery.data?.id === message.userId &&
               <div className="w-4 h-4 flex items-center justify-center relative opacity-50">
@@ -177,7 +183,7 @@ export function MessageList({
             <>
               <button
                 className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                onClick={() => handleEditMessage(contextMenu.message.id)}
+                onClick={() => handleEditMessage(contextMenu.message)}
               >
                 Редактировать
               </button>

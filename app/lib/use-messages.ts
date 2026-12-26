@@ -4,7 +4,7 @@ import {type QueryClient, useQuery, useQueryClient} from '@tanstack/react-query'
 import {useCallback, useEffect, useRef} from 'react'
 import {queryKeys} from './query-keys'
 import {
-  ChatMessage,
+  ChatMessage, PayloadWsEditMessage,
   PayloadWsMessage, PayloadWsRemoveMessage, TypePayloadWsRemoveMessage,
   User,
   WSTypeKey,
@@ -23,6 +23,25 @@ function appendMessage(
         ...(prev ?? []),
         message,
     ])
+}
+
+function editMessage(
+  queryClient: QueryClient,
+  chatId: string,
+  messageId: string,
+  content: string,
+): void {
+  queryClient.setQueryData<ChatMessage[]>(queryKeys.messages(chatId), (prev) => {
+    if (prev) {
+      return prev.map(message => {
+        if (message.id === messageId) {
+          return {...message, content}
+        }
+        return message
+      })
+    }
+    return []
+  })
 }
 
 function removeMessage(
@@ -97,6 +116,7 @@ export function useMessages(activeChatId: string | null) {
 					chatId,
 					content,
 					createdAt: new Date().toISOString(),
+          updatedAt: null,
           isDelivered: false, // для собеседника поля не важны
           isRead: false, // для собеседника поля не важны
           isDeletedServer: false, // для собеседника поля не важны
@@ -107,6 +127,28 @@ export function useMessages(activeChatId: string | null) {
 		},
 		[clientRef, queryClient],
 	)
+
+  const sendEditMessage = useCallback(
+    (messageId: string, content: string) => {
+      const chatId = activeChatIdRef.current
+      if (!clientRef.current || !chatId) return false
+
+      const payload: PayloadWsEditMessage = {
+        messageId,
+        content,
+        chatId
+      }
+
+      const sent = clientRef.current.send(WSTypeKey.EDIT_MESSAGE, payload)
+
+      if (sent) {
+        editMessage(queryClient, chatId, messageId, content)
+      }
+
+      return sent
+    },
+    [clientRef, queryClient],
+  )
 
   const sendRemoveMessage = useCallback(
     (messageId: string, type: TypePayloadWsRemoveMessage) => {
@@ -130,5 +172,5 @@ export function useMessages(activeChatId: string | null) {
     [clientRef, queryClient],
   )
 
-	return { messages, status, error, sendMessage, sendRemoveMessage, reconnect }
+	return { messages, status, error, sendMessage, sendRemoveMessage, sendEditMessage, reconnect }
 }

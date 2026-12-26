@@ -16,6 +16,7 @@ export type AuthResponse = {
 
 export const WSTypeKey = {
 	MESSAGE: 'message',
+  EDIT_MESSAGE: 'edit_message',
   REMOVE_MESSAGE: 'remove_message',
 	NOTIFY: 'notify',
 	PING: 'ping'
@@ -30,6 +31,7 @@ export const WSNotifyTypeKey = {
 	NOTIFY_ONLINE: 'notify_online',
   NOTIFY_TYPING: 'notify_typing',
   NOTIFY_REMOVE_MESSAGE: 'notify_remove_message',
+  NOTIFY_EDIT_MESSAGE: 'notify_edit_message',
 }
 
 export type WSNotifyType = (typeof WSNotifyTypeKey)[keyof typeof WSNotifyTypeKey]
@@ -44,6 +46,12 @@ export interface PayloadWsMessage {
 	}
 }
 
+export interface PayloadWsEditMessage {
+  messageId: string,
+  content: string,
+  chatId: string,
+}
+
 export type TypePayloadWsRemoveMessage = "all" | "me"
 
 export interface PayloadWsRemoveMessage {
@@ -56,22 +64,38 @@ export interface PayloadWsHeartbeat {
 	timestamp: number,
 }
 
-export interface PayloadWsNotify{
+export interface PayloadWsIncomingNotify{
 	from: string,
   type: WSNotifyType,
-  timestamp: number,
+  timestamp: string,
 	to: {
 		id: string
 		type: string
 	} | null
   clientId?: string,
-  messageId?: string
+  messageId?: string,
+  content?: string,
 }
 
-export type WsMessage =
+export interface PayloadWsSendNotify{
+  from: string,
+  type: WSNotifyType,
+  timestamp: number,
+  to: {
+    id: string
+    type: string
+  } | null
+}
+
+export type WsMessageIncoming =
 	| { type: typeof WSTypeKey.MESSAGE; payload: PayloadWsMessage }
-	| { type: typeof WSTypeKey.NOTIFY; payload: PayloadWsNotify }
+	| { type: typeof WSTypeKey.NOTIFY; payload: PayloadWsIncomingNotify }
 	| { type: typeof WSTypeKey.PING; payload: PayloadWsHeartbeat };
+
+export type WsMessageSend =
+  | { type: typeof WSTypeKey.MESSAGE; payload: PayloadWsMessage }
+  | { type: typeof WSTypeKey.NOTIFY; payload: PayloadWsSendNotify }
+  | { type: typeof WSTypeKey.PING; payload: PayloadWsHeartbeat };
 
 
 export interface UserAvatar {
@@ -94,11 +118,6 @@ export type CreateChatRequest = {
   userIds: string[]
 }
 
-export type CreateChatBodyRequest = {
-  name: string
-  type: 'chat'
-  users: User[]
-}
 
 export type IncomingChatPayload = {
   id?: string
@@ -119,6 +138,7 @@ export type ChatMessageDto = {
   chatId: string
   content: string
   createdAt: string
+  updatedAt: string | null
   isDelivered: boolean
   isRead: boolean
 }
@@ -136,11 +156,5 @@ export type Chat = {
 	users: User[]
 }
 
-export type ChatCreateResponse = {
-  id: string
-  name: string
-  type: 'chat' | 'chain' | 'group'
-  creatorId: string,
-}
 
 export type WsConnectionStatus = 'idle' | 'connecting' | 'open' | 'closing' | 'closed' | 'error'

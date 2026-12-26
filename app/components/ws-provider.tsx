@@ -6,11 +6,10 @@ import { useToken } from '../lib/use-token'
 import { useMeQuery } from '@/app/lib/use-me'
 import {
   Chat,
-  IncomingChatPayload,
-  PayloadWsNotify,
+  IncomingChatPayload, PayloadWsIncomingNotify,
   User,
   WsConnectionStatus,
-  WsMessage,
+  WsMessageIncoming,
   WSNotifyType,
   WSNotifyTypeKey,
   WSTypeKey
@@ -19,6 +18,7 @@ import {useReadMessage} from "@/app/lib/use-read-message";
 import {useDeliveredMessage} from "@/app/lib/use-delivered-message";
 import {useRemoveMessage} from "@/app/lib/use-remove-message";
 import {useAppendMessage} from "@/app/lib/use-append-message";
+import {useEditMessage} from "@/app/lib/use-edit-message";
 
 interface WsContextValue {
   clientRef: React.RefObject<WsClient | null>
@@ -26,9 +26,9 @@ interface WsContextValue {
 	error: Event | null
 	reconnect: () => void
   sendNotify: (user: User, chatId: string, type: WSNotifyType) => boolean
-  onLineNotification: PayloadWsNotify | null
-  offlineNotification: PayloadWsNotify | null
-  subscribeToNotify: (callback: (payload: PayloadWsNotify) => void) => () => void
+  onLineNotification: PayloadWsIncomingNotify | null
+  offlineNotification: PayloadWsIncomingNotify | null
+  subscribeToNotify: (callback: (payload: PayloadWsIncomingNotify) => void) => () => void
   onTypingUserId: Map<string, string[]>
   subscribeToMessage: (
     callback: (payload: IncomingChatPayload) => void
@@ -46,14 +46,15 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
   const deliveredMessage = useDeliveredMessage()
   const removeMessage = useRemoveMessage()
   const appendMessage = useAppendMessage()
+  const { editMessage} = useEditMessage()
 
   const clientRef = useRef<WsClient | null>(null)
   const [status, setStatus] = useState<WsConnectionStatus>('idle')
   const [error, setError] = useState<Event | null>(null)
   const [activeChat, setActiveChat] = useState<Chat | null>(null)
   const activeChatRef = useRef<Chat | null>(null)
-  const [offlineNotification, setOfflineNotification] = useState<PayloadWsNotify | null>(null)
-  const [onLineNotification, setOnlineNotification] = useState<PayloadWsNotify | null>(null)
+  const [offlineNotification, setOfflineNotification] = useState<PayloadWsIncomingNotify | null>(null)
+  const [onLineNotification, setOnlineNotification] = useState<PayloadWsIncomingNotify | null>(null)
   const [onTypingUserId, setOnTypingUserId] = useState<Map<string, string[]>>(new Map)
 
   // Рядом со стейтом:
@@ -78,14 +79,14 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
     userRef.current = meQuery.data
   }, [meQuery.data])
 
-  const handlersRef = useRef({ appendMessage, readMessage, deliveredMessage, removeMessage })
+  const handlersRef = useRef({ appendMessage, readMessage, deliveredMessage, editMessage, removeMessage })
   useEffect(() => {
-    handlersRef.current = { appendMessage, readMessage, deliveredMessage, removeMessage }
-  }, [appendMessage, readMessage, deliveredMessage, removeMessage])
+    handlersRef.current = { appendMessage, readMessage, deliveredMessage, removeMessage, editMessage }
+  }, [appendMessage, readMessage, deliveredMessage, removeMessage, editMessage])
 
-  const listenersRef = useRef(new Set<(payload: PayloadWsNotify) => void>())
+  const listenersRef = useRef(new Set<(payload: PayloadWsIncomingNotify) => void>())
 
-  const subscribeToNotify = useCallback((callback: (payload: PayloadWsNotify) => void) => {
+  const subscribeToNotify = useCallback((callback: (payload: PayloadWsIncomingNotify) => void) => {
     listenersRef.current.add(callback)
     return () => {
       listenersRef.current.delete(callback)
@@ -135,7 +136,7 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
     })
 
     // Подписываемся на уведомления сразу при создании ws
-    const unsubscribeMessage = ws.onMessage((message: WsMessage) => {
+    const unsubscribeMessage = ws.onMessage((message: WsMessageIncoming) => {
       if (message.type === WSTypeKey.MESSAGE) {
         const payload = message.payload as IncomingChatPayload;
         console.log('📩 Новое сообщение: ',  payload, activeChatRef.current)
@@ -176,6 +177,10 @@ export function WsProvider({ children }: { children: React.ReactNode }) {
 
         if (payload.type === WSNotifyTypeKey.NOTIFY_REMOVE_MESSAGE && payload.to?.id && payload.messageId) {
           handlersRef.current.removeMessage(payload.to.id, payload.messageId)
+        }
+
+        if (payload.type === WSNotifyTypeKey.NOTIFY_EDIT_MESSAGE && payload.to?.id && payload.content && payload.messageId && payload.timestamp) {
+          handlersRef.current.editMessage(payload.to.id, payload.messageId, payload.content, payload.timestamp)
         }
       }
     })

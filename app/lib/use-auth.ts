@@ -8,6 +8,7 @@ import { removeToken, saveToken } from './auth-store'
 import { queryKeys } from './query-keys'
 import { useToken } from './use-token'
 import {SignInRequest, SignUpRequest} from './types'
+import {useWs} from "@/app/components/ws-provider";
 
 function getErrorMessage(error: unknown): string {
     if (error instanceof Error) return error.message
@@ -18,6 +19,7 @@ export function useAuth() {
   const router = useRouter()
   const token = useToken()
   const queryClient = useQueryClient()
+  const { setActiveChat } = useWs()
 
   const saveSession = useCallback(
       (newToken: string) => {
@@ -57,8 +59,9 @@ export function useAuth() {
   const logout = useCallback(() => {
     removeToken()
     queryClient.clear()
+    setActiveChat(null)
     router.push('/sign-in')
-  }, [queryClient, router])
+  }, [queryClient, router, setActiveChat])
 
   const clearError = useCallback(() => {
       signInMutation.reset()
